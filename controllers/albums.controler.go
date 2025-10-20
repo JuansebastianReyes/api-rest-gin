@@ -4,64 +4,60 @@ package controllers
 import (
 	"net/http"
 
-	"github.com/gin-gonic/gin"
 	"github.com/JuansebastianReyes/api-rest-gin.git/models"
+	"github.com/JuansebastianReyes/api-rest-gin.git/services"
+	"github.com/gin-gonic/gin"
 )
 
-var albums = []models.Album{
-	{ID: "1", Title: "Blue Train", Artist: "John Coltrane", Year: 1957},
-	{ID: "2", Title: "Jeru", Artist: "Gerry Mulligan", Year: 1954},
-	{ID: "3", Title: "Sarah Vaughan and Clifford Brown", Artist: "Sarah Vaughan", Year: 1956},
+func CreateAlbum(c *gin.Context) {
+	var album models.Album
+	req := models.AlbumRequest{}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	album, err := services.CreateAlbum(models.NewAlbumFromRequest(req))
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+
+	c.JSON(http.StatusCreated, album)
 }
 
-// GetAlbums responds with the list of all albums as JSON
-func GetAlbums(c *gin.Context) {
-	c.IndentedJSON(http.StatusOK, albums)
+func GetAllAlbums(c *gin.Context) {
+	albums, err := services.GetAllAlbums()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, albums)
 }
 
-// GetAlbumByID locates the album whose ID value matches the id parameter
 func GetAlbumByID(c *gin.Context) {
 	id := c.Param("id")
-
-	for _, a := range albums {
-		if a.ID == id {
-			c.IndentedJSON(http.StatusOK, a)
-			return
-		}
-	}
-
-	c.IndentedJSON(http.StatusNotFound, gin.H{"message": "Album no encontrado"})
-}
-
-// PostAlbums adds an album from JSON received in the request body
-func PostAlbums(c *gin.Context) {
-	var newAlbum models.Album
-
-	if err := c.BindJSON(&newAlbum); err != nil {
+	album, err := services.GetAlbumByID(id)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
-
-	albums = append(albums, newAlbum)
-	c.IndentedJSON(http.StatusCreated, newAlbum)
+	c.JSON(http.StatusOK, album)
 }
 
-// PutAlbum updates an existing album
-func PutAlbum(c *gin.Context) {
+func UpdateAlbum(c *gin.Context) {
 	id := c.Param("id")
-	var updatedAlbum models.Album
-
-	if err := c.BindJSON(&updatedAlbum); err != nil {
+	req := models.AlbumRequest{}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-
-	for i, a := range albums {
-		if a.ID == id {
-			updatedAlbum.ID = id // Mantener el ID original
-			albums[i] = updatedAlbum
-			c.IndentedJSON(http.StatusOK, updatedAlbum)
-			return
-		}
+	
+	updatedAlbum, err := services.UpdateAlbum(id, req)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		return
 	}
-
-	c.IndentedJSON(http.StatusNotFound, gin.H{"message": "Album no encontrado"})
+	
+	c.JSON(http.StatusOK, updatedAlbum)
 }
