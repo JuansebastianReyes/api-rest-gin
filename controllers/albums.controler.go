@@ -4,60 +4,83 @@ package controllers
 import (
 	"net/http"
 
-	"github.com/JuansebastianReyes/api-rest-gin.git/models"
-	"github.com/JuansebastianReyes/api-rest-gin.git/services"
+	"github.com/JuansebastianReyes/api-rest-gin.git/cqrs/commands"
+	"github.com/JuansebastianReyes/api-rest-gin.git/cqrs/handlers"
+	"github.com/JuansebastianReyes/api-rest-gin.git/cqrs/queries"
 	"github.com/gin-gonic/gin"
 )
 
 func CreateAlbum(c *gin.Context) {
-	var album models.Album
-	req := models.AlbumRequest{}
-	if err := c.ShouldBindJSON(&req); err != nil {
+	// Bind del comando
+	var cmd commands.CreateAlbumCommand
+	if err := c.ShouldBindJSON(&cmd); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 
-	album, err := services.CreateAlbum(models.NewAlbumFromRequest(req))
+	// Ejecutar comando a través del handler
+	handler := handlers.NewCreateAlbumHandler()
+	result, err := handler.Handle(cmd)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
 
-	c.JSON(http.StatusCreated, album)
+	c.JSON(http.StatusCreated, result)
 }
 
 func GetAllAlbums(c *gin.Context) {
-	albums, err := services.GetAllAlbums()
+	// Crear query
+	query := queries.GetAllAlbumsQuery{}
+
+	// Ejecutar query a través del handler
+	handler := handlers.NewGetAllAlbumsHandler()
+	result, err := handler.Handle(query)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
-	c.JSON(http.StatusOK, albums)
+
+	c.JSON(http.StatusOK, result)
 }
 
 func GetAlbumByID(c *gin.Context) {
 	id := c.Param("id")
-	album, err := services.GetAlbumByID(id)
+	
+	// Crear query
+	query := queries.GetAlbumByIDQuery{ID: id}
+
+	// Ejecutar query a través del handler
+	handler := handlers.NewGetAlbumByIDHandler()
+	result, err := handler.Handle(query)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
 		return
 	}
-	c.JSON(http.StatusOK, album)
+
+	c.JSON(http.StatusOK, result)
 }
 
 func UpdateAlbum(c *gin.Context) {
 	id := c.Param("id")
-	req := models.AlbumRequest{}
-	if err := c.ShouldBindJSON(&req); err != nil {
+	
+	// Bind del comando
+	var cmd commands.UpdateAlbumCommand
+	if err := c.ShouldBindJSON(&cmd); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
 	
-	updatedAlbum, err := services.UpdateAlbum(id, req)
+	// Asignar el ID del parámetro de la URL
+	cmd.ID = id
+
+	// Ejecutar comando a través del handler
+	handler := handlers.NewUpdateAlbumHandler()
+	result, err := handler.Handle(cmd)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
-	
-	c.JSON(http.StatusOK, updatedAlbum)
+
+	c.JSON(http.StatusOK, result)
 }
